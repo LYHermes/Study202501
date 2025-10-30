@@ -1,0 +1,67 @@
+在 Java 中，LRU 缓存是一种基于 “最近最少使用（Least Recently Used）” 淘汰策略的缓存机制。
+其核心思想是：当缓存空间达到上限时，会优先淘汰最近最少被访问的元素，从而保留更可能被再次访问的数据，提高缓存的命中率和效率。
+
+LRU 缓存的核心特性
+有限容量：缓存的存储空间是固定的（如最多存储 100 个元素）。
+访问追踪：会记录每个元素的 “最近访问时间”（包括新增、查询、修改等操作）。
+淘汰策略：当缓存满时，自动删除 “最久未被访问” 的元素，为新元素腾出空间。
+
+Java 中如何实现 LRU 缓存？
+Java 标准库中没有直接提供 LRU 缓存类，但可以通过 LinkedHashMap 快速实现（这是最常用的方式）。
+LinkedHashMap 是 HashMap 的子类，其特殊之处在于：内部维护了一个双向链表，可以按 “插入顺序” 或 “访问顺序” 排列元素。
+当构造 LinkedHashMap 时指定 accessOrder = true，则元素会按 “访问顺序” 排序（最近访问的元素会被移到链表尾部），此时链表头部就是 “最久未被访问” 的元素，恰好符合 LRU 的淘汰需求。
+
+实现步骤（基于LinkedHashMap）
+继承 LinkedHashMap，指定 accessOrder = true（开启访问顺序排序）。
+重写 removeEldestEntry 方法：当缓存 size 超过设定的容量时，返回 true，触发 “淘汰最老元素” 的逻辑。
+
+
+代码示例
+java
+运行
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class LRUCache<K, V> extends LinkedHashMap<K, V> {
+    private final int capacity; // 缓存最大容量
+
+    // 构造方法：指定容量、加载因子（默认0.75）、访问顺序（true）
+    public LRUCache(int capacity) {
+        super(capacity, 0.75f, true);
+        this.capacity = capacity;
+    }
+
+    // 重写淘汰策略：当size超过capacity时，删除最老元素（最久未访问）
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
+        return size() > capacity; // 超过容量时返回true，触发删除
+    }
+
+    public static void main(String[] args) {
+        LRUCache<Integer, String> cache = new LRUCache<>(3); // 容量为3
+
+        cache.put(1, "A");
+        cache.put(2, "B");
+        cache.put(3, "C");
+        System.out.println(cache.keySet()); // 输出 [1, 2, 3]（插入顺序）
+
+        cache.get(1); // 访问1，1被移到尾部（最近访问）
+        System.out.println(cache.keySet()); // 输出 [2, 3, 1]
+
+        cache.put(4, "D"); // 容量满，淘汰最久未访问的2
+        System.out.println(cache.keySet()); // 输出 [3, 1, 4]
+    }
+}
+实现原理解析
+accessOrder = true：LinkedHashMap 会在每次 get 或 put 操作时，将被访问的元素移到双向链表的尾部（标记为 “最近访问”）。
+removeEldestEntry：每次插入新元素后，LinkedHashMap 会调用该方法。若返回 true，则自动删除链表头部的元素（即 “最久未被访问” 的元素）。
+效率：LinkedHashMap 的 get 和 put 操作平均时间复杂度为 O(1)（继承自 HashMap 的哈希表特性），配合双向链表的调整（O (1)），整体性能高效。
+应用场景
+LRU 缓存适用于 “最近访问的数据更可能再次被访问” 的场景，例如：
+数据库查询结果缓存（减少重复查询）。
+浏览器缓存（保留最近浏览的页面）。
+内存数据缓存（有限内存中优先保留热点数据）。
+注意事项
+线程安全：LinkedHashMap 本身不是线程安全的，多线程环境下需额外同步（如用 Collections.synchronizedMap 包装，或使用 ConcurrentHashMap 结合自定义链表实现）。
+容量设计：容量过大会浪费内存，过小会导致频繁淘汰（缓存命中率低），需根据业务场景合理设置。
+综上，LRU 缓存是一种通过 “淘汰最近最少使用元素” 优化空间利用率的策略，在 Java 中可基于LinkedHashMap快速实现。
